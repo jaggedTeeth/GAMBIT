@@ -202,12 +202,19 @@ int main(void)
                             }
                             break;
                         }
-                        printf("  New incoming connection - %d %d\n", new_sd, i);
-                        FD_SET(new_sd, &master_set);
-                        current_connections++;
-                        if (new_sd > max_sd)
-                            max_sd = new_sd;
-                    } while (new_sd != -1);
+                        if (current_connections > 40)
+                        {
+                            close(new_sd);
+                        }
+                        else
+                        {
+                            printf("  New incoming connection - %d %d\n", new_sd, i);
+                            FD_SET(new_sd, &master_set);
+                            current_connections++;
+                            if (new_sd > max_sd)
+                                max_sd = new_sd;
+                        }
+                    } while (new_sd != -1 || current_connections < 40);
                 }
                 else
                 {
