@@ -13,10 +13,10 @@
 
 typedef enum
 {
-    BEGASEP_OPEN = 1,
-    BEGASEP_ACCEPT = 2,
-    BEGASEP_BET = 3,
-    BEGASEP_RESULT = 4
+    BEGASEP_OPEN = 0,
+    BEGASEP_ACCEPT = 1,
+    BEGASEP_BET = 2,
+    BEGASEP_RESULT = 3
 } BEGASEP_TYPE;
 
 typedef struct BEGASEP

@@ -3,8 +3,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/time.h>
+#include <time.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include <inttypes.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -18,14 +20,65 @@
 #define BUFFER_LENGTH 250
 #define FALSE 0
 
-static int handleOpen(BEGASEP header, size_t size)
+static int handleOpen(int i, BEGASEP header, size_t size, BEGASEP_TYPE *clientStatus)
 {
-    if (header.Client_Id != 0 && header.Len != size)
+    int id = i - 1;
+    if (header.Client_Id != 0 || header.Len != size || *clientStatus != header.Type)
         return 0;
+    *clientStatus = BEGASEP_ACCEPT;
+    ACCEPT_MSG msg;
+    msg.header.Ver = 1;
+    msg.header.Client_Id = id;
+    msg.header.Type = BEGASEP_ACCEPT;
+    msg.header.Len = sizeof(ACCEPT_MSG);
+    msg.lowerRange = BEGASEP_NUM_MIN;
+    msg.upperRange = BEGASEP_NUM_MAX;
+    send(i, (void *)&msg, msg.header.Len, 0);
+    return (msg.header.Len);
 }
 
-static int handleMsg(int i, char *buffer)
+static void handleResult(uint32_t Winning, BEGASEP_TYPE *clientStatus, uint32_t *clientBet, int *current, fd_set *master_set)
 {
+    for (int i = 1; i <= BEGASEP_NUM_CLIENTS; i++)
+    {
+        RESULT_MSG msg;
+        msg.header.Client_Id = i;
+        msg.header.Len = sizeof(RESULT_MSG);
+        msg.header.Type = BEGASEP_RESULT;
+        msg.header.Ver = 1;
+        msg.winningNo = Winning;
+        if (clientStatus[i] == BEGASEP_BET)
+        {
+            if (clientBet[i] == Winning)
+            {
+                msg.result = 1;
+                printf("client id:%i winned with no: %u\n", i, Winning);
+            }
+            else
+                msg.result = 0;
+            send(i, (void *)&msg, msg.header.Len, 0);
+            close(i);
+            FD_CLR(i, master_set);
+            (*current)--;
+        }
+    }
+};
+
+static int handleBet(int i, char *buffer, size_t size, BEGASEP_TYPE *clientStatus, uint32_t *clientBet)
+{
+    BET_MSG msg;
+    memcpy((void *)&msg, buffer, sizeof(BET_MSG));
+    int id = i - 1;
+    if (msg.header.Client_Id != id || msg.header.Len != size || *clientStatus != msg.header.Type || BEGASEP_NUM_MIN > msg.betNo || msg.betNo > BEGASEP_NUM_MAX)
+        return 0;
+    *clientStatus = BEGASEP_RESULT;
+    *clientBet = msg.betNo;
+    return 1;
+}
+
+static int handleMsg(int i, char *buffer, BEGASEP_TYPE *clientStatus, uint32_t *clientBet)
+{
+    int id = i - 1;
     int retVal = recv(i, buffer, sizeof(buffer), 0);
     BEGASEP header = {};
 
@@ -35,18 +88,20 @@ static int handleMsg(int i, char *buffer)
     if (retVal == 0)
         return 0;
     memcpy((void *)&header, buffer, 4);
-    printf("%i, %i, %li %li", header.Ver, header.Len, header.Type, header.Client_Id);
+    // printf("%i, %i, %li %li", header.Ver, header.Len, header.Type, header.Client_Id);
     switch (header.Type)
     {
     case BEGASEP_OPEN:
-        handleOpen(header, retVal);
+        if (!handleOpen(id, header, retVal, clientStatus))
+            retVal = 0;
         break;
     case BEGASEP_BET:
-        // handleBet();
+        if (!handleBet(i, buffer, retVal, clientStatus, clientBet))
+            retVal = 0;
         break;
     default:
-        // retVal = 0;
         break;
+        retVal = 0;
     }
 
     return retVal;
@@ -54,20 +109,16 @@ static int handleMsg(int i, char *buffer)
 
 int main(void)
 {
-    BEGASEP_TYPE clientStatus[BEGASEP_NUM_CLIENTS];
-    uint64_t clientBet[BEGASEP_NUM_CLIENTS];
-    uint64_t WinningNumber = 0;
-    int sd = -1, sdconn = -1;
-    int rc, on = 1, rcdsize = BUFFER_LENGTH;
+    BEGASEP_TYPE clientStatus[BEGASEP_NUM_CLIENTS] = {};
+    uint32_t clientBet[BEGASEP_NUM_CLIENTS] = {};
+    int rc, on = 1;
     char buffer[BUFFER_LENGTH];
-    struct sockaddr_in6 serveraddr, clientaddr;
-    int addrlen = sizeof(clientaddr);
-    char str[INET6_ADDRSTRLEN];
+    struct sockaddr_in6 serveraddr;
 
-    int i, len;
+    uint32_t WinningNumber = 0;
+    int i, len, current_connections = 0;
     int listen_sd, max_sd, new_sd;
-    int desc_ready, end_server = FALSE;
-    int close_conn;
+    int desc_ready;
     struct timeval timeout;
     fd_set master_set, working_set;
 
@@ -114,6 +165,7 @@ int main(void)
     FD_SET(listen_sd, &master_set);
 
     printf("Ready for client connect().\n");
+    time_t start_time = time(NULL);
     while (true)
     {
         timeout.tv_sec = 5;
@@ -147,12 +199,12 @@ int main(void)
                             if (errno != EWOULDBLOCK)
                             {
                                 perror("  accept() failed");
-                                end_server = true;
                             }
                             break;
                         }
                         printf("  New incoming connection - %d %d\n", new_sd, i);
                         FD_SET(new_sd, &master_set);
+                        current_connections++;
                         if (new_sd > max_sd)
                             max_sd = new_sd;
                     } while (new_sd != -1);
@@ -162,7 +214,7 @@ int main(void)
                     printf("  Descriptor %d is readable\n", i);
                     do
                     {
-                        rc = handleMsg(i, buffer);
+                        rc = handleMsg(i, buffer, &clientStatus[i - 1], &clientBet[i - 1]);
                         if (rc < 0)
                             if (errno != EWOULDBLOCK)
                                 perror("  recv() failed");
@@ -170,28 +222,39 @@ int main(void)
                             printf("  Connection closed\n");
                         len = rc;
                         printf("  %d bytes received\n", len);
-                        BEGASEP header = {};
-                        rc = send(i, (void *)&header, 4, 0);
                         if (rc < 0)
                         {
                             perror("  send() failed");
-                            close_conn = true;
                             break;
                         }
 
                     } while (false);
                     if (false)
                     {
-                        close(i);
-                        FD_CLR(i, &master_set);
-                        if (i == max_sd)
+                        if (rc < 0)
                         {
-                            while (FD_ISSET(max_sd, &master_set) == false)
-                                max_sd -= 1;
+                            close(i);
+                            FD_CLR(i, &master_set);
+                            current_connections--;
+                            clientStatus[i - 1] = BEGASEP_OPEN;
+                            clientBet[i - 1] = -1;
+                            if (i == max_sd)
+                            {
+                                while (FD_ISSET(max_sd, &master_set) == false)
+                                    max_sd -= 1;
+                            }
                         }
                     }
                 }
             }
+        }
+        time_t current_time = time(NULL);
+        if (current_connections > 1 && current_time - start_time >= 15)
+        {
+
+            WinningNumber = BEGASEP_NUM_MIN + rand() % (BEGASEP_NUM_MAX - BEGASEP_NUM_MIN + 1);
+            handleResult(WinningNumber, clientStatus, clientBet, &current_connections, &master_set);
+            start_time = time(NULL);
         }
     }
 }

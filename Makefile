@@ -22,10 +22,14 @@ OBJ := $(CFILES:%.c=%.o)
 all: $(NAME_SERVER)	$(NAME_CLIENT)
 
 $(NAME_SERVER):
-	$(CC) $(SERVER_CFILES) $(CFLAGS) -o $@ && ./$@ $(PORT)
+	$(CC) $(SERVER_CFILES) $(CFLAGS) -o $@
 
 $(NAME_CLIENT):
-	$(CC) $(CLIENT_CFILES) $(CFLAGS) -o $@ && ./$@ 127.0.0.1
+	$(CC) $(CLIENT_CFILES) $(CFLAGS) -o $@
+
+run:
+	$(NAME_SERVER) &
+	$(NAME_CLIENT) 127.0.0.1
 
 clean:
 	rm -rf $(OBJ)
