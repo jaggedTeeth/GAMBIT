@@ -8,8 +8,8 @@
       "args": [],
       "stopAtEntry": false,
       "externalConsole": false,
-      "cwd": "/home/ja/zadanie_tcp",
-      "program": "/home/ja/zadanie_tcp/build/Debug/outDebug",
+      "cwd": "${workspaceFolder}",
+      "program": "${workspaceFolder}/server",
       "MIMode": "gdb",
       "miDebuggerPath": "gdb",
       "setupCommands": [
