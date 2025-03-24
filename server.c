@@ -14,19 +14,49 @@
 #include <sys/ioctl.h>
 #include <errno.h>
 
-// static void NewConnection()
-// {
-
-// };
-
 #define SERVER_PORT 8080
 #define BUFFER_LENGTH 250
 #define FALSE 0
 
+static int handleOpen(BEGASEP header, size_t size)
+{
+    if (header.Client_Id != 0 && header.Len != size)
+        return 0;
+}
+
+static int handleMsg(int i, char *buffer)
+{
+    int retVal = recv(i, buffer, sizeof(buffer), 0);
+    BEGASEP header = {};
+
+    if (retVal < 0)
+        if (errno != EWOULDBLOCK)
+            perror("  recv() failed");
+    if (retVal == 0)
+        return 0;
+    memcpy((void *)&header, buffer, 4);
+    printf("%i, %i, %li %li", header.Ver, header.Len, header.Type, header.Client_Id);
+    switch (header.Type)
+    {
+    case BEGASEP_OPEN:
+        handleOpen(header, retVal);
+        break;
+    case BEGASEP_BET:
+        // handleBet();
+        break;
+    default:
+        // retVal = 0;
+        break;
+    }
+
+    return retVal;
+};
+
 int main(void)
 {
-
-    int clientStatus[BEGASEP_NUM_CLIENTS];
+    BEGASEP_TYPE clientStatus[BEGASEP_NUM_CLIENTS];
+    uint64_t clientBet[BEGASEP_NUM_CLIENTS];
+    uint64_t WinningNumber = 0;
     int sd = -1, sdconn = -1;
     int rc, on = 1, rcdsize = BUFFER_LENGTH;
     char buffer[BUFFER_LENGTH];
@@ -121,7 +151,7 @@ int main(void)
                             }
                             break;
                         }
-                        printf("  New incoming connection - %d\n", new_sd);
+                        printf("  New incoming connection - %d %d\n", new_sd, i);
                         FD_SET(new_sd, &master_set);
                         if (new_sd > max_sd)
                             max_sd = new_sd;
@@ -130,28 +160,18 @@ int main(void)
                 else
                 {
                     printf("  Descriptor %d is readable\n", i);
-                    close_conn = false;
                     do
                     {
-                        rc = recv(i, buffer, sizeof(buffer), 0);
+                        rc = handleMsg(i, buffer);
                         if (rc < 0)
-                        {
                             if (errno != EWOULDBLOCK)
-                            {
                                 perror("  recv() failed");
-                                close_conn = true;
-                            }
-                            break;
-                        }
                         if (rc == 0)
-                        {
                             printf("  Connection closed\n");
-                            close_conn = true;
-                            break;
-                        }
                         len = rc;
                         printf("  %d bytes received\n", len);
-                        rc = send(i, buffer, len, 0);
+                        BEGASEP header = {};
+                        rc = send(i, (void *)&header, 4, 0);
                         if (rc < 0)
                         {
                             perror("  send() failed");
@@ -159,8 +179,8 @@ int main(void)
                             break;
                         }
 
-                    } while (true);
-                    if (close_conn)
+                    } while (false);
+                    if (false)
                     {
                         close(i);
                         FD_CLR(i, &master_set);
