@@ -100,8 +100,8 @@ static int handleMsg(int i, char *buffer, BEGASEP_TYPE *clientStatus, uint32_t *
             retVal = 0;
         break;
     default:
-        break;
         retVal = 0;
+        break;
     }
 
     return retVal;
@@ -256,7 +256,7 @@ int main(void)
             }
         }
         time_t current_time = time(NULL);
-        if (current_connections > 1 && current_time - start_time >= 15)
+        if ((current_connections > 1) && (current_time - start_time >= 15))
         {
 
             WinningNumber = BEGASEP_NUM_MIN + rand() % (BEGASEP_NUM_MAX - BEGASEP_NUM_MIN + 1);
