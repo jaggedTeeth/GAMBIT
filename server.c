@@ -23,9 +23,6 @@
 static int handleOpen(int i, BEGASEP header, size_t size, BEGASEP_TYPE *clientStatus)
 {
     int id = i - 1;
-    if (header.Client_Id != 0 || header.Len != size || *clientStatus != header.Type)
-        return 0;
-    *clientStatus = BEGASEP_ACCEPT;
     ACCEPT_MSG msg;
     msg.header.Ver = 1;
     msg.header.Client_Id = id;
@@ -33,20 +30,25 @@ static int handleOpen(int i, BEGASEP header, size_t size, BEGASEP_TYPE *clientSt
     msg.header.Len = sizeof(ACCEPT_MSG);
     msg.lowerRange = BEGASEP_NUM_MIN;
     msg.upperRange = BEGASEP_NUM_MAX;
+    if (header.Client_Id != 0 || header.Len != size || *clientStatus != header.Type)
+        return 0;
+    *clientStatus = BEGASEP_ACCEPT;
+
     send(i, (void *)&msg, msg.header.Len, 0);
     return (msg.header.Len);
 }
 
 static void handleResult(uint32_t Winning, BEGASEP_TYPE *clientStatus, uint32_t *clientBet, int *current, fd_set *master_set)
 {
+    RESULT_MSG msg;
+    msg.header.Len = sizeof(RESULT_MSG);
+    msg.header.Type = BEGASEP_RESULT;
+    msg.header.Ver = 1;
+    msg.winningNo = Winning;
     for (int i = 1; i <= BEGASEP_NUM_CLIENTS; i++)
     {
-        RESULT_MSG msg;
         msg.header.Client_Id = i;
-        msg.header.Len = sizeof(RESULT_MSG);
-        msg.header.Type = BEGASEP_RESULT;
-        msg.header.Ver = 1;
-        msg.winningNo = Winning;
+
         if (clientStatus[i] == BEGASEP_BET)
         {
             if (clientBet[i] == Winning)
@@ -57,6 +59,7 @@ static void handleResult(uint32_t Winning, BEGASEP_TYPE *clientStatus, uint32_t 
             else
                 msg.result = 0;
             send(i, (void *)&msg, msg.header.Len, 0);
+            clientStatus[i] = BEGASEP_OPEN;
             close(i);
             FD_CLR(i, master_set);
             (*current)--;
@@ -69,7 +72,7 @@ static int handleBet(int i, char *buffer, size_t size, BEGASEP_TYPE *clientStatu
     BET_MSG msg;
     memcpy((void *)&msg, buffer, sizeof(BET_MSG));
     int id = i - 1;
-    if (msg.header.Client_Id != id || msg.header.Len != size || *clientStatus != msg.header.Type || BEGASEP_NUM_MIN > msg.betNo || msg.betNo > BEGASEP_NUM_MAX)
+    if (msg.header.Client_Id != id || msg.header.Len != size || *clientStatus != msg.header.Type || BEGASEP_NUM_MIN < msg.betNo || msg.betNo > BEGASEP_NUM_MAX)
         return 0;
     *clientStatus = BEGASEP_RESULT;
     *clientBet = msg.betNo;

@@ -28,8 +28,8 @@ $(NAME_CLIENT):
 	$(CC) $(CLIENT_CFILES) $(CFLAGS) -o $@
 
 run:
-	$(NAME_SERVER) &
-	$(NAME_CLIENT) 127.0.0.1
+	./$(NAME_SERVER) &
+	./$(NAME_CLIENT) 127.0.0.1
 
 clean:
 	rm -rf $(OBJ)

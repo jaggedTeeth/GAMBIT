@@ -27,6 +27,11 @@ typedef struct BEGASEP
     uint16_t Client_Id;
 } BEGASEP;
 
+typedef struct OPEN_MSG
+{
+    BEGASEP header;
+} OPEN_MSG;
+
 typedef struct ACCEPT_MSG
 {
     BEGASEP header;
