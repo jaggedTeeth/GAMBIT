@@ -13,7 +13,6 @@ int main(int argc, char *argv[])
     if (argc >= 2) {
         strcpy(serverIp, argv[1]);
     }
-    int client_fd;
     unsigned char buffer[BUFFER_SIZE] = {};
 
     // Detect if the server address is IPv4 or IPv6
@@ -51,7 +50,7 @@ int main(int argc, char *argv[])
     }
 
     // Create the appropriate socket
-    client_fd = socket(family, SOCK_STREAM, 0);
+    int client_fd = socket(family, SOCK_STREAM, 0);
     if (client_fd < 0)
     {
         perror("Socket creation failed");
@@ -82,7 +81,7 @@ int main(int argc, char *argv[])
         for (int j = 0; j < 4; j++)
             printf("%hhx\n", buffer[j]);
         printf("%u\n", msg.header.Len);
-        send(client_fd, buffer, msg.header.Len, 0);
+        send(client_fd, &msg, msg.header.Len, 0);
         ssize_t bytes_received = recv(client_fd, buffer, sizeof(ACCEPT_MSG), 0);
         if (bytes_received <= 0)
         {
