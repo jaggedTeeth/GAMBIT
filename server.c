@@ -6,23 +6,19 @@
 #include <time.h>
 #include <sys/types.h>
 #include <unistd.h>
-#include <inttypes.h>
-#include <sys/types.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
-#include <stdbool.h>
-#include <netdb.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <errno.h>
 
 #define SERVER_PORT 8080
-#define BUFFER_LENGTH 250
+#define BUFFER_LENGTH 20
 #define FALSE 0
 
-static int handleOpen(int i, BEGASEP header, size_t size, BEGASEP_TYPE *clientStatus)
+static int handleOpen(const int i, const BEGASEP header, const size_t size, BEGASEP_TYPE *clientStatus)
 {
-    int id = i - 1;
+    const int id = i - 1;
     ACCEPT_MSG msg;
     msg.header.Ver = 1;
     msg.header.Client_Id = id;
@@ -35,10 +31,11 @@ static int handleOpen(int i, BEGASEP header, size_t size, BEGASEP_TYPE *clientSt
     *clientStatus = BEGASEP_ACCEPT;
 
     send(i, (void *)&msg, msg.header.Len, 0);
+    printf("open: %u\n", msg.header.Len);
     return (msg.header.Len);
 }
 
-static void handleResult(uint32_t Winning, BEGASEP_TYPE *clientStatus, uint32_t *clientBet, int *current, fd_set *master_set)
+static void handleResult(const uint32_t Winning, BEGASEP_TYPE *clientStatus, const uint32_t *clientBet, int *current, fd_set *master_set)
 {
     RESULT_MSG msg;
     msg.header.Len = sizeof(RESULT_MSG);
@@ -54,7 +51,7 @@ static void handleResult(uint32_t Winning, BEGASEP_TYPE *clientStatus, uint32_t 
             if (clientBet[i] == Winning)
             {
                 msg.result = 1;
-                printf("client id:%i winned with no: %u\n", i, Winning);
+                printf("client id:%i won with no: %u\n", i, Winning);
             }
             else
                 msg.result = 0;
@@ -67,7 +64,7 @@ static void handleResult(uint32_t Winning, BEGASEP_TYPE *clientStatus, uint32_t 
     }
 };
 
-static int handleBet(int i, char *buffer, size_t size, BEGASEP_TYPE *clientStatus, uint32_t *clientBet)
+static int handleBet(const int i, const char *buffer, const size_t size, BEGASEP_TYPE *clientStatus, uint32_t *clientBet)
 {
     BET_MSG msg;
     memcpy((void *)&msg, buffer, sizeof(BET_MSG));
@@ -79,23 +76,24 @@ static int handleBet(int i, char *buffer, size_t size, BEGASEP_TYPE *clientStatu
     return 1;
 }
 
-static int handleMsg(int i, char *buffer, BEGASEP_TYPE *clientStatus, uint32_t *clientBet)
+static int handleMsg(const int i, char *buffer, BEGASEP_TYPE *clientStatus, uint32_t *clientBet)
 {
-    int id = i - 1;
+    const int id = i - 1;
     int retVal = recv(i, buffer, sizeof(buffer), 0);
+    for (int j = 0; j < 4; j++)
+        printf("%hhx\n", buffer[j]);
     BEGASEP header = {};
-
+    memcpy(&header, buffer, 4);
+    // printf("%X %X %X %X", header.Ver, header.Len, header.Type, header.Client_Id);
     if (retVal < 0)
         if (errno != EWOULDBLOCK)
             perror("  recv() failed");
     if (retVal == 0)
         return 0;
-    memcpy((void *)&header, buffer, 4);
-    // printf("%i, %i, %li %li", header.Ver, header.Len, header.Type, header.Client_Id);
     switch (header.Type)
     {
     case BEGASEP_OPEN:
-        if (!handleOpen(id, header, retVal, clientStatus))
+        if (!handleOpen(i, header, retVal, clientStatus))
             retVal = 0;
         break;
     case BEGASEP_BET:
@@ -106,7 +104,6 @@ static int handleMsg(int i, char *buffer, BEGASEP_TYPE *clientStatus, uint32_t *
         retVal = 0;
         break;
     }
-
     return retVal;
 };
 
@@ -114,14 +111,12 @@ int main(void)
 {
     BEGASEP_TYPE clientStatus[BEGASEP_NUM_CLIENTS] = {};
     uint32_t clientBet[BEGASEP_NUM_CLIENTS] = {};
-    int rc, on = 1;
-    char buffer[BUFFER_LENGTH];
+    int on = 1;
     struct sockaddr_in6 serveraddr;
 
     uint32_t WinningNumber = 0;
-    int i, len, current_connections = 0;
-    int listen_sd, max_sd, new_sd;
-    int desc_ready;
+    int current_connections = 0;
+    int listen_sd, new_sd;
     struct timeval timeout;
     fd_set master_set, working_set;
 
@@ -137,7 +132,7 @@ int main(void)
         perror("setsockopt(SO_REUSEADDR) failed");
         exit(-1);
     }
-    rc = ioctl(listen_sd, FIONBIO, (char *)&on);
+    int rc = ioctl(listen_sd, FIONBIO, (char *) &on);
     if (rc < 0)
     {
         perror("ioctl() failed");
@@ -164,7 +159,7 @@ int main(void)
         exit(-1);
     }
     FD_ZERO(&master_set);
-    max_sd = listen_sd;
+    int max_sd = listen_sd;
     FD_SET(listen_sd, &master_set);
 
     printf("Ready for client connect().\n");
@@ -185,8 +180,8 @@ int main(void)
         {
             printf("  select() timed out. \n");
         }
-        desc_ready = rc;
-        for (i = 0; i <= max_sd && desc_ready > 0; ++i)
+        int desc_ready = rc;
+        for (int i = 0; i <= max_sd && desc_ready > 0; ++i)
         {
             if (FD_ISSET(i, &working_set))
             {
@@ -221,38 +216,30 @@ int main(void)
                 }
                 else
                 {
+                    char buffer[BUFFER_LENGTH];
                     printf("  Descriptor %d is readable\n", i);
-                    do
+                    rc = handleMsg(i, buffer, &clientStatus[i - 1], &clientBet[i - 1]);
+                    if (rc < 0)
+                        if (errno != EWOULDBLOCK)
+                            perror("  recv() failed");
+                    if (rc == 0)
+                        printf("  Connection closed\n");
+                    const int len = rc;
+                    printf("  %d bytes received\n", len);
+                    if (rc < 0)
                     {
-                        rc = handleMsg(i, buffer, &clientStatus[i - 1], &clientBet[i - 1]);
-                        if (rc < 0)
-                            if (errno != EWOULDBLOCK)
-                                perror("  recv() failed");
-                        if (rc == 0)
-                            printf("  Connection closed\n");
-                        len = rc;
-                        printf("  %d bytes received\n", len);
-                        if (rc < 0)
-                        {
-                            perror("  send() failed");
-                            break;
-                        }
-
-                    } while (false);
-                    if (false)
+                        perror("  send() failed");
+                    }
+                    if (rc <= 0)
                     {
-                        if (rc < 0)
+                        close(i);
+                        FD_CLR(i, &master_set);
+                        current_connections--;
+                        clientStatus[i - 1] = BEGASEP_OPEN;
+                        if (i == max_sd)
                         {
-                            close(i);
-                            FD_CLR(i, &master_set);
-                            current_connections--;
-                            clientStatus[i - 1] = BEGASEP_OPEN;
-                            clientBet[i - 1] = -1;
-                            if (i == max_sd)
-                            {
-                                while (FD_ISSET(max_sd, &master_set) == false)
-                                    max_sd -= 1;
-                            }
+                            while (FD_ISSET(max_sd, &master_set) == false)
+                                max_sd -= 1;
                         }
                     }
                 }

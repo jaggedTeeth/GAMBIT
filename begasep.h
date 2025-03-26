@@ -1,9 +1,7 @@
 #ifndef BEGASEP_H
 #define BEGASEP_H
 
-#include <stdio.h>
 #include <stdint.h>
-#include <limits.h>
 
 #define BEGASEP_NUM_CLIENTS 40
 #define BEGASEP_NUM_MIN 0xe0ffff00
