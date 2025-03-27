@@ -7,7 +7,7 @@
 #define BEGASEP_NUM_MIN 0xe0ffff00
 #define BEGASEP_NUM_MAX 0xe0ffffaa
 #define PORT 8080
-#define BUFFER_SIZE 1024
+#define BUFFER_SIZE 20
 
 typedef enum
 {
