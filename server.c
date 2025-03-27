@@ -19,7 +19,7 @@ static ssize_t handleMsg(const int listen, const int i, char *buffer, BEGASEP_TY
                 retVal = 0;
         break;
         case BEGASEP_BET:
-            if (!handleBet(id, i, buffer, retVal, clientStatus, clientBet))
+            if (!handleBet(id, buffer, retVal, clientStatus, clientBet))
                 retVal = 0;
         break;
         default:
@@ -47,7 +47,7 @@ static int handleOpen(const int id, const int i, const BEGASEP header, const siz
     return (msg.header.Len);
 }
 
-static int handleBet(const int id, const int i, const char *buffer, const size_t size, BEGASEP_TYPE *clientStatus, uint32_t *clientBet)
+static int handleBet(const int id, const char *buffer, const size_t size, BEGASEP_TYPE *clientStatus, uint32_t *clientBet)
 {
     BET_MSG msg;
     memcpy((void *)&msg, buffer, sizeof(BET_MSG));
@@ -83,7 +83,7 @@ static void handleResult(const int id, const int i, const uint32_t Winning, BEGA
         }
 };
 
-int main(int argc, char *argv[])
+int main(void)
 {
     signal(SIGPIPE, SIG_IGN);
     srand ( time(NULL) );
@@ -141,13 +141,13 @@ int main(int argc, char *argv[])
     int max = listenFd;
     FD_SET(listenFd, &masterSet);
 
-    time_t startTime = time(nullptr);
+    time_t startTime = time(NULL);
     while (true)
     {
         timeout.tv_sec = 0;
         timeout.tv_usec = 1;
         memcpy(&workingSet, &masterSet, sizeof(masterSet));
-        rc = select(max + 1, &workingSet, nullptr, nullptr, &timeout);
+        rc = select(max + 1, &workingSet, NULL, NULL, &timeout);
         if (rc < 0)
         {
             break;
@@ -162,7 +162,7 @@ int main(int argc, char *argv[])
                 {
                     do
                     {
-                        newFd = accept(listenFd, nullptr, nullptr);
+                        newFd = accept(listenFd, NULL, NULL);
                         if (newFd < 0)
                         {
                             if (errno != EWOULDBLOCK)
@@ -207,7 +207,7 @@ int main(int argc, char *argv[])
                 }
             }
         }
-        const time_t currentTime = time(nullptr);
+        const time_t currentTime = time(NULL);
         if ((connections > 1) && (currentTime - startTime  >= 15))
         {
             WinningNumber = BEGASEP_NUM_MIN + rand() % (BEGASEP_NUM_MAX - BEGASEP_NUM_MIN + 1);
@@ -219,7 +219,7 @@ int main(int argc, char *argv[])
                 connections--;
             }
             max = listenFd;
-            startTime = time(nullptr);
+            startTime = time(NULL);
         }
     }
 }
