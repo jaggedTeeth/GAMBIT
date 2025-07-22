@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <arpa/inet.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <errno.h>
@@ -18,11 +19,13 @@
 
 #include "begasep.h"
 
-static ssize_t handleMsg(const int listen, const int i, char *buffer, BEGASEP_TYPE *clientStatus, uint32_t *clientBet);
-static int handleOpen(const int id, const int i, const BEGASEP header, const size_t size, BEGASEP_TYPE *clientStatus);
-static int handleBet(const int id, const char *buffer, const size_t size, BEGASEP_TYPE *clientStatus, uint32_t *clientBet);
-static void handleResult(const int id,const int i, const uint32_t Winning, BEGASEP_TYPE *clientStatus, const uint32_t *clientBet);
+static uint16_t get_next_client_id();
+static int find_client_by_fd(int fd);
+static void remove_client(int index);
+static ssize_t handleMsg(int client_fd, char *buffer, ssize_t bytes_received);
+static int handleOpen(int client_index, BEGASEP header, size_t size);
+static int handleBet(int client_index, const char *buffer, size_t size);
+static void perform_betting_run();
 int main(void);
-
 
 #endif //SERVER_H

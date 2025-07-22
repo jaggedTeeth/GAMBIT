@@ -4,7 +4,7 @@ NAME_CLIENT = client
 
 CC = gcc
 
-PORT = 2020
+PORT = 2222
 
 HOSTNAME = localhost
 
@@ -29,11 +29,20 @@ run-server:
 	./$(NAME_SERVER)
 
 run-client:
-	 127.0.0.1
+	./$(NAME_CLIENT) 127.0.0.1
 
 run-many:
-	seq 40 | xargs -P40 -I{} ./$(NAME_CLIENT)
-fclean:
-	rm -rf $(OBJ) $(NAME_CLIENT) $(NAME_SERVER)
+	seq 39 | xargs -P39 -I{} ./$(NAME_CLIENT)
+
+run-many-slow:
+	seq 40 | xargs -P20 -I{} sh -c './$(NAME_CLIENT) && sleep 0.1'
+
+run-many-sequential:
+	seq 40 | xargs -I{} ./$(NAME_CLIENT)
+	
+clean:
+	rm -f $(NAME_CLIENT) $(NAME_SERVER)
+
+fclean: clean
 
 re: fclean all
