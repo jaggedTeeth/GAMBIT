@@ -19,13 +19,13 @@
 
 #include "begasep.h"
 
-static uint16_t get_next_client_id();
-static int find_client_by_fd(int fd);
-static void remove_client(int index);
+static uint16_t getNextClientId();
+static int findClientByFd(int fd);
+static void removeClient(int index);
 static ssize_t handleMsg(int client_fd, char *buffer, ssize_t bytes_received);
 static int handleOpen(int client_index, BEGASEP header, size_t size);
 static int handleBet(int client_index, const char *buffer, size_t size);
-static void perform_betting_run();
+static void performBettingRun();
 int main(void);
 
-#endif //SERVER_H
+#endif // SERVER_H

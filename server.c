@@ -14,7 +14,7 @@ static client_t clients[BEGASEP_NUM_CLIENTS];
 static int client_count = 0;
 static time_t last_betting_run = 0;
 
-static uint16_t get_next_client_id()
+static uint16_t getNextClientId()
 {
     for (uint16_t i = 1; i <= BEGASEP_NUM_CLIENTS; i++)
     {
@@ -33,7 +33,7 @@ static uint16_t get_next_client_id()
     return UINT16_MAX; // No available ID
 }
 
-static int find_client_by_fd(int fd)
+static int findClientByFd(int fd)
 {
     for (int i = 0; i < BEGASEP_NUM_CLIENTS; i++)
     {
@@ -43,7 +43,7 @@ static int find_client_by_fd(int fd)
     return -1;
 }
 
-static void remove_client(int index)
+static void removeClient(int index)
 {
     if (index >= 0 && index < BEGASEP_NUM_CLIENTS)
     {
@@ -58,7 +58,7 @@ static ssize_t handleMsg(int client_fd, char *buffer, ssize_t bytes_received)
     if (bytes_received < 4)
         return -1; // Invalid message
 
-    int client_index = find_client_by_fd(client_fd);
+    int client_index = findClientByFd(client_fd);
     if (client_index < 0)
         return -1;
 
@@ -91,7 +91,7 @@ static int handleOpen(int client_index, BEGASEP header, size_t size)
         return -1;
     }
 
-    uint16_t new_client_id = get_next_client_id();
+    uint16_t new_client_id = getNextClientId();
     if (new_client_id == UINT16_MAX)
     {
         return -1; // No available client ID
@@ -135,7 +135,7 @@ static int handleBet(int client_index, const char *buffer, size_t size)
     return 1;
 }
 
-static void perform_betting_run()
+static void performBettingRun()
 {
     uint32_t winning_number = BEGASEP_NUM_MIN +
                               (rand() % (BEGASEP_NUM_MAX - BEGASEP_NUM_MIN + 1));
@@ -159,7 +159,7 @@ static void perform_betting_run()
             }
 
             send(clients[i].fd, &msg, sizeof(RESULT_MSG), 0);
-            remove_client(i);
+            removeClient(i);
         }
     }
 
@@ -296,7 +296,7 @@ int main(void)
                 {
                     // Client disconnected
                     FD_CLR(clients[i].fd, &master_set);
-                    remove_client(i);
+                    removeClient(i);
                 }
                 else
                 {
@@ -304,7 +304,7 @@ int main(void)
                     {
                         // Protocol error, disconnect client
                         FD_CLR(clients[i].fd, &master_set);
-                        remove_client(i);
+                        removeClient(i);
                     }
                 }
             }
@@ -326,7 +326,7 @@ int main(void)
 
             if (betting_clients > 0)
             {
-                perform_betting_run();
+                performBettingRun();
 
                 // Update max_fd and master_set after clients are removed
                 max_fd = listen_fd;

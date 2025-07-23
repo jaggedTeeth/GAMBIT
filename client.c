@@ -4,7 +4,7 @@
  * Setup socket address structure based on IP address type
  * Returns socket file descriptor on success, -1 on failure
  */
-static int setup_connection(const char *server_ip, void **addr_ptr, socklen_t *addr_len)
+static int setupConnection(const char *server_ip, void **addr_ptr, socklen_t *addr_len)
 {
     static struct sockaddr_in addr_v4;
     static struct sockaddr_in6 addr_v6;
@@ -58,7 +58,7 @@ static int setup_connection(const char *server_ip, void **addr_ptr, socklen_t *a
  * Send OPEN message to server and receive ACCEPT response
  * Returns client_id on success, 0 on failure
  */
-static uint16_t send_open_message(int client_fd, uint32_t *lower_range, uint32_t *upper_range)
+static uint16_t sendOpenMessage(int client_fd, uint32_t *lower_range, uint32_t *upper_range)
 {
     unsigned char buffer[BUFFER_SIZE] = {};
 
@@ -94,7 +94,7 @@ static uint16_t send_open_message(int client_fd, uint32_t *lower_range, uint32_t
  * Send BET message with a random number in the given range
  * Returns the bet number on success, 0 on failure
  */
-static uint32_t send_bet_message(int client_fd, uint16_t client_id, uint32_t lower_range, uint32_t upper_range)
+static uint32_t sendBetMessage(int client_fd, uint16_t client_id, uint32_t lower_range, uint32_t upper_range)
 {
     // Send BEGASEP_BET message
     BET_MSG bet_msg = {};
@@ -118,7 +118,7 @@ static uint32_t send_bet_message(int client_fd, uint16_t client_id, uint32_t low
 /**
  * Wait for and process RESULT message from server
  */
-static void receive_result_message(int client_fd, uint16_t client_id, uint32_t bet_number)
+static void receiveResultMessage(int client_fd, uint16_t client_id, uint32_t bet_number)
 {
     unsigned char buffer[BUFFER_SIZE] = {};
 
@@ -163,14 +163,14 @@ int main(int argc, char *argv[])
     uint32_t bet_number;
 
     // Setup connection to server
-    int client_fd = setup_connection(serverIp, &addrPtr, &addrLen);
+    int client_fd = setupConnection(serverIp, &addrPtr, &addrLen);
     if (client_fd < 0)
     {
         exit(EXIT_FAILURE);
     }
 
     // Send OPEN message and receive ACCEPT response
-    client_id = send_open_message(client_fd, &lower_range, &upper_range);
+    client_id = sendOpenMessage(client_fd, &lower_range, &upper_range);
     if (client_id == 0)
     {
         close(client_fd);
@@ -181,7 +181,7 @@ int main(int argc, char *argv[])
            client_id, lower_range, upper_range);
 
     // Send BET message
-    bet_number = send_bet_message(client_fd, client_id, lower_range, upper_range);
+    bet_number = sendBetMessage(client_fd, client_id, lower_range, upper_range);
     if (bet_number == 0)
     {
         close(client_fd);
@@ -191,7 +191,7 @@ int main(int argc, char *argv[])
     printf("Client %u placed bet on number: %u\n", client_id, bet_number);
 
     // Receive and process RESULT message
-    receive_result_message(client_fd, client_id, bet_number);
+    receiveResultMessage(client_fd, client_id, bet_number);
 
     close(client_fd);
     return 0;
