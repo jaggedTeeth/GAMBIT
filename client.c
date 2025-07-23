@@ -1,14 +1,5 @@
-#include <errno.h>
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
-#include <unistd.h>
-#include <arpa/inet.h>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <time.h>
 #include "begasep.h"
-
+#include "client.h"
 /**
  * Setup socket address structure based on IP address type
  * Returns socket file descriptor on success, -1 on failure

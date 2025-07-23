@@ -16,7 +16,7 @@ static time_t last_betting_run = 0;
 
 static uint16_t get_next_client_id()
 {
-    for (uint16_t i = 0; i < BEGASEP_NUM_CLIENTS; i++)
+    for (uint16_t i = 1; i <= BEGASEP_NUM_CLIENTS; i++)
     {
         int found = 0;
         for (int j = 0; j < BEGASEP_NUM_CLIENTS; j++)

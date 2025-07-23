@@ -19,7 +19,7 @@ typedef enum
 
 typedef struct BEGASEP
 {
-    uint8_t Ver_Len;    // Ver (4 bits) + Len (4 bits)
+    uint8_t Ver_Len; // Ver (4 bits) + Len (4 bits)
     uint8_t Type;
     uint16_t Client_Id;
 } __attribute__((packed)) BEGASEP;
