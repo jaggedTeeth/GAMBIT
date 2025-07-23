@@ -1,6 +1,6 @@
-# BEGASEP Protocol - Betting Game Server
+# GAMBIT - GAMe Betting Interactive Terminal 
 
-A client-server implementation of the BEGASEP (BEtting GAme SErver Protocol) that enables multiple clients to participate in a number guessing betting game.
+A client-server implementation of the GAMBIT that enables multiple clients to participate in a number guessing betting game.
 
 ## Overview
 
@@ -12,7 +12,7 @@ This project implements a custom protocol for a betting game where:
 
 ## Protocol Details
 
-The BEGASEP protocol uses a binary message format with the following message types:
+The GAMBIT protocol uses a binary message format with the following message types:
 
 ### Message Types
 - **OPEN** (1): Client requests to join the game
@@ -23,11 +23,11 @@ The BEGASEP protocol uses a binary message format with the following message typ
 ### Message Structure
 All messages start with a common header:
 ```c
-typedef struct BEGASEP {
+typedef struct GAMBIT {
     uint8_t Ver_Len;    // Version (4 bits) + Length (4 bits)
     uint8_t Type;       // Message type
     uint16_t Client_Id; // Unique client identifier
-} BEGASEP;
+} GAMBIT;
 ```
 
 ### Configuration
@@ -39,7 +39,7 @@ typedef struct BEGASEP {
 ## Files Structure
 
 ```
-├── begasep.h      # Protocol definitions and message structures
+├── gambit.h      # Protocol definitions and message structures
 ├── server.c       # Server implementation
 ├── server.h       # Server header file
 ├── client.c       # Client implementation
@@ -101,10 +101,11 @@ The server will start listening on port 2222 for incoming client connections.
 ## Technical Features
 
 - **Concurrent Connections**: Handles up to 40 simultaneous clients
-- **Protocol Compliance**: Strict adherence to BEGASEP message format
+- **Protocol Compliance**: Strict adherence to GAMBIT message format
 - **Network Support**: IPv4 and IPv6 compatibility
 - **Error Handling**: Robust connection and message validation
 - **Packed Structures**: Efficient binary protocol implementation
+- **Non-blocking I/O**: Uses a non-blocking socket model with `select()` instead of multithreading
 
 ## Development
 
@@ -129,5 +130,5 @@ To test the system:
 
 - The project uses packed structures for efficient network communication
 - Client IDs are automatically assigned by the server
-- The betting range is defined by `BEGASEP_NUM_MIN` and `BEGASEP_NUM_MAX`
+- The betting range is defined by `GAMBIT_NUM_MIN` and `GAMBIT_NUM_MAX`
 - All network communication uses host byte order conversion where necessary

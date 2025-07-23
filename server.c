@@ -5,21 +5,21 @@ typedef struct
 {
     int fd;
     uint16_t client_id;
-    BEGASEP_TYPE status;
+    GAMBIT_TYPE status;
     uint32_t bet_number;
     time_t connect_time;
 } client_t;
 
-static client_t clients[BEGASEP_NUM_CLIENTS];
+static client_t clients[GAMBIT_NUM_CLIENTS];
 static int client_count = 0;
 static time_t last_betting_run = 0;
 
 static uint16_t getNextClientId()
 {
-    for (uint16_t i = 1; i <= BEGASEP_NUM_CLIENTS; i++)
+    for (uint16_t i = 1; i <= GAMBIT_NUM_CLIENTS; i++)
     {
         int found = 0;
-        for (int j = 0; j < BEGASEP_NUM_CLIENTS; j++)
+        for (int j = 0; j < GAMBIT_NUM_CLIENTS; j++)
         {
             if (clients[j].fd > 0 && clients[j].client_id == i)
             {
@@ -35,7 +35,7 @@ static uint16_t getNextClientId()
 
 static int findClientByFd(int fd)
 {
-    for (int i = 0; i < BEGASEP_NUM_CLIENTS; i++)
+    for (int i = 0; i < GAMBIT_NUM_CLIENTS; i++)
     {
         if (clients[i].fd == fd)
             return i;
@@ -45,7 +45,7 @@ static int findClientByFd(int fd)
 
 static void removeClient(int index)
 {
-    if (index >= 0 && index < BEGASEP_NUM_CLIENTS)
+    if (index >= 0 && index < GAMBIT_NUM_CLIENTS)
     {
         close(clients[index].fd);
         memset(&clients[index], 0, sizeof(client_t));
@@ -62,31 +62,31 @@ static ssize_t handleMsg(int client_fd, char *buffer, ssize_t bytes_received)
     if (client_index < 0)
         return -1;
 
-    BEGASEP header;
-    memcpy(&header, buffer, sizeof(BEGASEP));
+    GAMBIT header;
+    memcpy(&header, buffer, sizeof(GAMBIT));
 
     // Convert from network byte order
     header.Client_Id = ntohs(header.Client_Id);
 
     switch (header.Type)
     {
-    case BEGASEP_OPEN:
+    case GAMBIT_OPEN:
         return handleOpen(client_index, header, bytes_received);
-    case BEGASEP_BET:
+    case GAMBIT_BET:
         return handleBet(client_index, buffer, bytes_received);
     default:
         return -1; // Invalid message type
     }
 }
 
-static int handleOpen(int client_index, BEGASEP header, size_t size)
+static int handleOpen(int client_index, GAMBIT header, size_t size)
 {
     uint8_t ver = (header.Ver_Len >> 4) & 0x0F;
     uint8_t len = header.Ver_Len & 0x0F;
     uint16_t client_id = ntohs(header.Client_Id);
 
     if (client_id != 0 || len != 4 || ver != 1 || size != 4 ||
-        clients[client_index].status != BEGASEP_OPEN)
+        clients[client_index].status != GAMBIT_OPEN)
     {
         return -1;
     }
@@ -98,14 +98,14 @@ static int handleOpen(int client_index, BEGASEP header, size_t size)
     }
 
     clients[client_index].client_id = new_client_id;
-    clients[client_index].status = BEGASEP_ACCEPT;
+    clients[client_index].status = GAMBIT_ACCEPT;
 
     ACCEPT_MSG msg;
     msg.header.Ver_Len = (1 << 4) | 12; // Ver=1, Len=12 bytes
-    msg.header.Type = BEGASEP_ACCEPT;
+    msg.header.Type = GAMBIT_ACCEPT;
     msg.header.Client_Id = htons(new_client_id);
-    msg.lowerRange = htonl(BEGASEP_NUM_MIN);
-    msg.upperRange = htonl(BEGASEP_NUM_MAX);
+    msg.lowerRange = htonl(GAMBIT_NUM_MIN);
+    msg.upperRange = htonl(GAMBIT_NUM_MAX);
 
     return send(clients[client_index].fd, &msg, sizeof(ACCEPT_MSG), 0);
 }
@@ -123,13 +123,13 @@ static int handleBet(int client_index, const char *buffer, size_t size)
     msg.betNo = ntohl(msg.betNo);
 
     if (msg.header.Client_Id != clients[client_index].client_id ||
-        clients[client_index].status != BEGASEP_ACCEPT ||
-        msg.betNo < BEGASEP_NUM_MIN || msg.betNo > BEGASEP_NUM_MAX)
+        clients[client_index].status != GAMBIT_ACCEPT ||
+        msg.betNo < GAMBIT_NUM_MIN || msg.betNo > GAMBIT_NUM_MAX)
     {
         return -1;
     }
 
-    clients[client_index].status = BEGASEP_BET;
+    clients[client_index].status = GAMBIT_BET;
     clients[client_index].bet_number = msg.betNo;
 
     return 1;
@@ -137,17 +137,17 @@ static int handleBet(int client_index, const char *buffer, size_t size)
 
 static void performBettingRun()
 {
-    uint32_t winning_number = BEGASEP_NUM_MIN +
-                              (rand() % (BEGASEP_NUM_MAX - BEGASEP_NUM_MIN + 1));
+    uint32_t winning_number = GAMBIT_NUM_MIN +
+                              (rand() % (GAMBIT_NUM_MAX - GAMBIT_NUM_MIN + 1));
 
     // Send results to all clients who have bet
-    for (int i = 0; i < BEGASEP_NUM_CLIENTS; i++)
+    for (int i = 0; i < GAMBIT_NUM_CLIENTS; i++)
     {
-        if (clients[i].fd > 0 && clients[i].status == BEGASEP_BET)
+        if (clients[i].fd > 0 && clients[i].status == GAMBIT_BET)
         {
             RESULT_MSG msg;
             msg.header.Ver_Len = (1 << 4) | (sizeof(RESULT_MSG) & 0x0F);
-            msg.header.Type = BEGASEP_RESULT;
+            msg.header.Type = GAMBIT_RESULT;
             msg.header.Client_Id = htons(clients[i].client_id);
             msg.result = (clients[i].bet_number == winning_number) ? 1 : 0;
             msg.winningNo = htonl(winning_number);
@@ -257,7 +257,7 @@ int main(void)
             int new_fd;
             while ((new_fd = accept(listen_fd, NULL, NULL)) > 0)
             {
-                if (client_count >= BEGASEP_NUM_CLIENTS)
+                if (client_count >= GAMBIT_NUM_CLIENTS)
                 {
                     // Server full, close connection
                     close(new_fd);
@@ -265,12 +265,12 @@ int main(void)
                 else
                 {
                     // Find empty slot and add client
-                    for (int i = 0; i < BEGASEP_NUM_CLIENTS; i++)
+                    for (int i = 0; i < GAMBIT_NUM_CLIENTS; i++)
                     {
                         if (clients[i].fd == 0)
                         {
                             clients[i].fd = new_fd;
-                            clients[i].status = BEGASEP_OPEN;
+                            clients[i].status = GAMBIT_OPEN;
                             clients[i].connect_time = time(NULL);
                             client_count++;
 
@@ -285,7 +285,7 @@ int main(void)
         }
 
         // Handle client messages
-        for (int i = 0; i < BEGASEP_NUM_CLIENTS; i++)
+        for (int i = 0; i < GAMBIT_NUM_CLIENTS; i++)
         {
             if (clients[i].fd > 0 && FD_ISSET(clients[i].fd, &working_set))
             {
@@ -316,9 +316,9 @@ int main(void)
         {
             // Check if there are clients who have bet
             int betting_clients = 0;
-            for (int i = 0; i < BEGASEP_NUM_CLIENTS; i++)
+            for (int i = 0; i < GAMBIT_NUM_CLIENTS; i++)
             {
-                if (clients[i].fd > 0 && clients[i].status == BEGASEP_BET)
+                if (clients[i].fd > 0 && clients[i].status == GAMBIT_BET)
                 {
                     betting_clients++;
                 }
@@ -333,7 +333,7 @@ int main(void)
                 FD_ZERO(&master_set);
                 FD_SET(listen_fd, &master_set);
 
-                for (int i = 0; i < BEGASEP_NUM_CLIENTS; i++)
+                for (int i = 0; i < GAMBIT_NUM_CLIENTS; i++)
                 {
                     if (clients[i].fd > 0)
                     {

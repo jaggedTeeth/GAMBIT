@@ -1,4 +1,4 @@
-#include "begasep.h"
+#include "gambit.h"
 #include "client.h"
 /**
  * Setup socket address structure based on IP address type
@@ -62,10 +62,10 @@ static uint16_t sendOpenMessage(int client_fd, uint32_t *lower_range, uint32_t *
 {
     unsigned char buffer[BUFFER_SIZE] = {};
 
-    // Send BEGASEP_OPEN message
+    // Send GAMBIT_OPEN message
     OPEN_MSG open_msg = {};
     open_msg.header.Ver_Len = (1 << 4) | (sizeof(OPEN_MSG) & 0x0F); // Ver=1, Len=size
-    open_msg.header.Type = BEGASEP_OPEN;
+    open_msg.header.Type = GAMBIT_OPEN;
     open_msg.header.Client_Id = 0; // Must be 0 for OPEN message
 
     if (send(client_fd, &open_msg, sizeof(OPEN_MSG), 0) < 0)
@@ -74,7 +74,7 @@ static uint16_t sendOpenMessage(int client_fd, uint32_t *lower_range, uint32_t *
         return 0;
     }
 
-    // Receive BEGASEP_ACCEPT message
+    // Receive GAMBIT_ACCEPT message
     ssize_t bytes_received = recv(client_fd, buffer, sizeof(ACCEPT_MSG), 0);
     if (bytes_received != sizeof(ACCEPT_MSG))
     {
@@ -96,10 +96,10 @@ static uint16_t sendOpenMessage(int client_fd, uint32_t *lower_range, uint32_t *
  */
 static uint32_t sendBetMessage(int client_fd, uint16_t client_id, uint32_t lower_range, uint32_t upper_range)
 {
-    // Send BEGASEP_BET message
+    // Send GAMBIT_BET message
     BET_MSG bet_msg = {};
     bet_msg.header.Ver_Len = (1 << 4) | (sizeof(BET_MSG) & 0x0F); // Ver=1, Len=size
-    bet_msg.header.Type = BEGASEP_BET;
+    bet_msg.header.Type = GAMBIT_BET;
     bet_msg.header.Client_Id = htons(client_id);
 
     // Choose random number in range
@@ -122,7 +122,7 @@ static void receiveResultMessage(int client_fd, uint16_t client_id, uint32_t bet
 {
     unsigned char buffer[BUFFER_SIZE] = {};
 
-    // Wait for BEGASEP_RESULT message
+    // Wait for GAMBIT_RESULT message
     ssize_t bytes_received = recv(client_fd, buffer, sizeof(RESULT_MSG), 0);
     if (bytes_received == sizeof(RESULT_MSG))
     {

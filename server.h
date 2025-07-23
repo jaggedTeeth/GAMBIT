@@ -17,13 +17,13 @@
 #include <time.h>
 #include <stdbool.h>
 
-#include "begasep.h"
+#include "gambit.h"
 
 static uint16_t getNextClientId();
 static int findClientByFd(int fd);
 static void removeClient(int index);
 static ssize_t handleMsg(int client_fd, char *buffer, ssize_t bytes_received);
-static int handleOpen(int client_index, BEGASEP header, size_t size);
+static int handleOpen(int client_index, GAMBIT header, size_t size);
 static int handleBet(int client_index, const char *buffer, size_t size);
 static void performBettingRun();
 int main(void);
